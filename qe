@@ -1,0 +1,83 @@
+-- Configuration
+local DISTANCE_FROM_HEAD = 7 -- How many studs in front
+local VERTICAL_OFFSET = 1    -- Hovers slightly above the head
+local FOLLOW_SPEED = 0.1       -- Speed of following (0.1 = smooth slide, 1 = instant)
+local DISPLAY_TIME = 8.2         -- How long it stqays before fading
+local FADE_DURATION = 4.5        -- How long the fade-out takes
+
+-- Get player and character references
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local localPlayer = Players.LocalPlayer
+
+local character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
+local head = character:FindFirstChild("Head")
+
+if not head then
+    warn("Head not found. Make sure your character has spawned completely.")
+    return
+end
+
+-- 1. Create the Container Part
+local part = Instance.new("Part")
+part.Size = Vector3.new(1, 1, 1)
+part.Transparency = 1
+part.CanCollide = false
+part.Anchored = true
+part.Name = "ModSuggestionDisplay"
+
+-- Initial Position relative to the head
+part.CFrame = head.CFrame * CFrame.new(0, VERTICAL_OFFSET, -DISTANCE_FROM_HEAD)
+part.Parent = workspace
+
+-- 2. Create the BillboardGui (Using Pixels/Offset for constant screen size)
+local billboard = Instance.new("BillboardGui")
+billboard.Size = UDim2.new(0, 800, 0, 150) 
+billboard.Adornee = part
+billboard.AlwaysOnTop = true
+billboard.ResetOnSpawn = false
+billboard.Parent = part
+
+-- 3. Create the TextLabel
+local textLabel = Instance.new("TextLabel")
+textLabel.Size = UDim2.new(1, 0, 1, 0)
+textLabel.BackgroundTransparency = 1
+textLabel.Text = 'Command Access Granted'
+textLabel.TextColor3 = Color3.fromRGB(75, 75, 235)
+textLabel.TextSize = 34
+textLabel.Font = Enum.Font.SourceSans
+textLabel.TextWrapped = true
+textLabel.TextScaled = false
+textLabel.Parent = billboard
+
+-- 4. Follow Logic (Smoothly tracking the HEAD position)
+local followConnection
+followConnection = RunService.Heartbeat:Connect(function()
+    if not head or not head.Parent or not part or not part.Parent then
+        if followConnection then followConnection:Disconnect() end
+        return
+    end
+    
+    -- Target position: Always relative to the head's current position and direction
+    local targetCFrame = head.CFrame * CFrame.new(0, VERTICAL_OFFSET, -DISTANCE_FROM_HEAD)
+    
+    -- Smoothly interpolate the position to chase the head
+    part.CFrame = part.CFrame:Lerp(targetCFrame, FOLLOW_SPEED)
+end)
+
+-- 5. Handle Lifetime and Fading
+task.wait(DISPLAY_TIME)
+
+-- Set up and play the fade out animation
+local tweenInfo = TweenInfo.new(FADE_DURATION, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+local fadeTween = TweenService:Create(textLabel, tweenInfo, {TextTransparency = 1})
+
+fadeTween:Play()
+fadeTween.Completed:Wait()
+
+-- Clean up the connection and instances
+if followConnection then
+    followConnection:Disconnect()
+end
+part:Destroy()
